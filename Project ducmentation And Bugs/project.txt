@@ -1,0 +1,657 @@
+
+
+------------------------------------------- KAFKA ---------------------------------------------------------------------------------------------
+
+✅ Step 1: Extract Kafka & Navigate to Directory
+
+cd ~
+tar -xzf kafka_2.13-3.7.0.tgz
+cd kafka_2.13-3.7.0
+
+
+
+
+✅ Step 2: Start Zookeeper (Terminal 1)
+bin/zookeeper-server-start.sh config/zookeeper.properties
+
+
+✅ Step 3: Start Kafka Broker (Terminal 2)
+Open a new terminal and run:
+
+cd ~/kafka_2.13-3.7.0
+bin/kafka-server-start.sh config/server.properties
+
+
+
+✅ Step 4: Create Kafka Topics (Terminal 3)
+Open another terminal and run the following commands to create the required topics:
+
+cd ~/kafka_2.13-3.7.0
+
+
+bin/kafka-topics.sh --create \
+  --topic employee-events \
+  --bootstrap-server localhost:9092 \
+  --partitions 1 \
+  --replication-factor 1
+
+
+
+bin/kafka-topics.sh --create \
+  --topic notifications \
+  --bootstrap-server localhost:9092 \
+  --partitions 1 \
+  --replication-factor 1
+
+
+✅ You should see:
+
+Created topic employee-events.
+Created topic notifications.
+
+
+
+✅ Step 5: Run Your Kafka Consumer (Terminal 4)
+Go to your project directory and run your Django/consumer script:
+
+cd ~/Desktop/Ankit\ Mishra/Employee-Management
+python backend/manage.py run_kafka_consumer
+
+
+
+RUN KAFKA
+python3 backend/manage.py run_employee_consumer
+python backend/manage.py run_kafka_consumer
+-------------------------------------------------------------------------END---------------------------------------------------------------------------------
+
+
+
+------------------------------------------------------DOCKER START ----------------------------------------------------------------------------------------------
+
+✅ Final docker-compose.yml
+
+
+services:
+  # Zookeeper
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.1
+    container_name: zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  # Kafka
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    depends_on:
+      - zookeeper
+
+  # PostgreSQL
+  postgres:
+    image: postgres:15
+    container_name: postgres
+    restart: always
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: employee_management
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: root
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # Kafka UI
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka-ui
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    depends_on:
+      - kafka
+
+volumes:
+  postgres_data:
+✅ PostgreSQL connection details
+Parameter	Value
+Host	localhost
+Port	5432
+DB Name	employee_management
+User	postgres
+Password	root
+
+🚀 To run the entire stack:
+
+docker-compose up -d
+This command will start all services in the background. Use docker ps to confirm containers are running.
+
+Let me know if you want:
+
+pgAdmin for visual DB access in browser
+
+automatic SQL migrations (via scripts or Alembic)
+
+Kafka topic initialization scripts
+
+Happy to help you extend this further.
+
+
+
+
+
+
+
+
+
+❗ 1. postgres error: bind: address already in use
+This means something else (like a local PostgreSQL server) is already using port 5432, so Docker can't bind to it.
+
+✅ Solution:
+Run this to check what's using port 5432:
+
+
+sudo lsof -i :5432
+You’ll see something like:
+
+
+Edit
+postgres  12345 username   7u  IPv4 1234567  0t0  TCP *:postgresql (LISTEN)
+Then stop the service:
+
+
+sudo service postgresql stop
+Or if you're using systemctl:
+
+
+sudo systemctl stop postgresql
+Then try again:
+
+
+docker-compose up -d
+❗ 2. KeyError: 'ContainerConfig' (Zookeeper issue)
+This is a known Docker Compose bug that happens when trying to recreate old containers.
+
+✅ Fix:
+Clear existing containers/volumes and retry cleanly:
+
+
+docker-compose down -v
+docker system prune -f
+docker-compose up -d
+✅ Summary
+Issue	Fix
+PostgreSQL port 5432 in use	Stop local PostgreSQL service: sudo service postgresql stop
+Zookeeper KeyError	Run docker-compose down -v && docker system prune -f
+Retry Docker Compose	docker-compose up -d
+
+Let me know if you want to change PostgreSQL to a different port (e.g. 5433) to avoid conflict instead of stopping local Postgres.
+
+
+
+
+
+
+
+✅ 1. Kafka UI Dashboard
+Open in your browser:
+
+
+http://localhost:8080
+You should see the Kafka UI interface and be able to inspect topics, brokers, etc.
+
+✅ 2. PostgreSQL Access
+Your DB is running on:
+
+Host: localhost
+
+Port: 5432
+
+User: postgres
+
+Password: root
+
+Database: employee_management
+
+You can verify using psql or any GUI tool (e.g., DBeaver, pgAdmin):
+
+
+psql -h localhost -U postgres -d employee_management
+✅ 3. Kafka Topics
+You can now use Kafka producer/consumer clients to interact with the broker at:
+
+Broker URL: localhost:9092
+
+Zookeeper: localhost:2181
+
+Let me know if you want:
+
+Kafka topic creation commands
+
+Python-based Kafka producer/consumer setup
+
+SQLAlchemy connection config for your DB
+
+Docker logs check commands
+
+You're now fully set up for Kafka + Postgres + UI with a single terminal 🚀
+
+
+
+
+
+
+To verify if Kafka, Zookeeper, and PostgreSQL are running properly in Docker, here are multiple ways you can check status, inspect logs, and connect:
+
+✅ 1. Check Container Status
+Run:
+
+docker ps
+
+
+You should see output like:
+
+
+CONTAINER ID   IMAGE                              NAMES                 STATUS
+abc123...      postgres:15                        postgres              Up X minutes
+def456...      confluentinc/cp-zookeeper:7.6.1    zookeeper             Up X minutes
+ghi789...      confluentinc/cp-kafka:7.6.1        kafka                 Up X minutes
+jkl012...      provectuslabs/kafka-ui:latest      kafka-ui              Up X minutes
+
+
+
+
+
+💡 To Stop All Services:
+
+docker-compose down
+Or to stop without removing volumes:
+
+
+for up 
+docker-compose up --build -d
+
+docker-compose logs -f
+
+docker-compose stop
+
+----------------------------------------------------DOCKER END -----------------------------------------------------------------------------------------------------
+
+run celery 
+celery -A backend worker -l info
+
+1. Remove the old Postgres container completely
+docker ps -a | grep postgres
+
+
+
+🚀 How to run
+docker-compose up --build -d
+
+
+Then check logs:
+
+docker-compose logs -f kafka
+docker-compose logs -f kafka-ui
+docker-compose logs -f celery
+
+
+
+Rebuild again:
+
+docker-compose build --no-cache web
+docker-compose up -d
+
+
+
+
+# 1. Go to project root
+cd ~/Desktop/Ankit\ Mishra/Employee-Management/
+
+# 2. Build everything
+docker-compose build
+
+# 3. Start DB & brokers
+docker-compose up -d postgres redis zookeeper kafka
+
+# 4. Run Django migrations
+docker-compose run --rm web python manage.py migrate
+
+# 5. Start the full stack
+docker-compose up -d
+
+
+
+
+
+
+
+
+
+
+
+for run the backend 
+docker compose down -v
+docker compose build --no-cache
+docker compose up -d
+
+To stream logs for all containers (Django, Celery, Kafka, Zookeeper) at once, just run:
+
+docker compose logs -f
+
+
+🔥 Steps to apply
+
+Replace your existing docker-compose.yml and Dockerfile with the above.
+
+Rebuild everything:
+
+docker compose down -v
+docker compose build --no-cache
+docker compose up -d
+
+
+Check logs:
+
+docker compose logs -f
+
+
+
+# Stop and remove existing containers
+docker compose down
+
+# Rebuild with the updated dependencies
+docker compose build --no-cache
+
+# Start the services
+docker compose up -d
+
+# Check the logs
+docker compose logs -f
+
+
+
+1️⃣ Check which containers are still using the network
+docker ps -a
+
+
+
+
+Steps to safely remove the network
+
+Stop all running containers in this project
+
+docker stop django_app starter-docs
+
+
+Remove all containers for this project
+
+docker rm -f 9dbd5201320d 7e5fd02cc8ea 61c389f4fa72 b4b54b01ef40 adf980861c6a d1a9405a3387
+
+
+Replace IDs with the ones from your docker ps -a.
+
+This will remove all containers, even exited or created ones.
+
+Remove the network manually
+
+docker network rm employee-management_default
+
+
+Optional: clean up unused volumes
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+--------------------------------------------------------------------------------------------------------------------------------------
+docker compose up -d zookeeper
+docker compose up -d kafka
+docker compose up -d django_app
+docker compose up -d celery_worker
+
+
+
+-------------------------------------------------------------------------------------------------------------------------------------------
+docker compose down
+docker volume rm employee-management_kafka-data employee-management_zookeeper-data
+docker compose up --build 
+
+
+
+
+
+
+
+
+--------------------------------------------------------
+check kafka
+docker compose logs kafka
+docker compose down
+
+
+Remove Kafka data volumes (this resets the cluster):
+
+docker volume ls  # list volumes
+docker volume rm <kafka_volume_name> <zookeeper_volume_name>
+
+
+If you don’t know the volume names, you can remove all unused volumes:
+docker volume prune
+⚠️ This deletes all Kafka messages.
+
+
+
+✅ Fix
+
+Remove the Kafka volume completely:
+
+docker compose down
+docker volume rm employee-management_kafka-data
+docker volume rm employee-management_zookeeper-data  
+
+1️⃣ Check container status
+docker compose ps
+
+
+
+
+
+
+
+
+
+2️⃣ Check Django app
+
+Open your browser and go to:
+
+http://localhost:8000
+
+
+Your Django app should be live.
+
+3️⃣ Check logs in real-time
+
+For Django:
+
+docker compose logs -f django_app
+
+
+For Celery:
+
+docker compose logs -f celery_worker
+
+
+For Kafka/Zookeeper (if needed):
+
+docker compose logs -f kafka
+docker compose logs -f zookeeper
+
+4️⃣ Run Django management commands
+docker compose exec django_app python manage.py <command>
+--------------------------------------------------------------------------------------------------------------------
+remove table via using migartion
+docker exec -it django_app python manage.py migrate --fake core 0012
+docker exec -it django_app python manage.py migrate --fake core 0012
+docker exec -it django_app python manage.py migrate
+
+--------------------------------------------------------------------------------------------------------------------
+
+
+
+
+
+---------------------------------------------------------------------
+Example: create superuser:
+
+docker compose exec django_app python manage.py createsuperuser
+----------------------------------------------------------------------------------
+docker compose build --no-cache django_app
+
+
+docker compose logs -f django_app
+docker compose logs -f celery_worker
+
+for migartion
+docker compose ps
+
+docker exec -it django_app python manage.py makemigrations
+
+type timezone.now
+for migrate 
+docker exec -it django_app python manage.py migrate
+
+
+
+-------------------------------------------------------------------------CHECK ARE THEY WORKING OR NOT -------------------------------
+docker compose down 
+docker compose up -d --build
+docker compose ps
+docker compose logs -f django_app
+docker compose logs -f celery_worker
+docker compose logs -f kafka
+docker compose logs -f db
+
+
+
+-------------------------------
+stop redis 
+sudo systemctl stop redis
+stop postgres
+sudo systemctl stop postgresql
+
+stop kafka 
+docker compose stop kafka
+docker compose rm -f kafka
+
+Delete Kafka persistent data 
+docker volume ls
+docker volume rm <kafka-data-volume-name>
+docker volume rm employee-management_kafka-data
+
+
+
+for creating super user
+Option 1: Inside the container (recommended)
+
+Run bash inside the container:
+
+docker compose exec django_app bash
+
+
+Create superuser:
+
+python manage.py createsuperuser
+
+
+Follow prompts to set username, email, and password.
+
+Exit container:
+
+exit
+
+
+
+
+
+---------------------------------------------------------------------RUN THE PROJECT -----------------------------------------
+ docker compose up --build -d
+ docker compose logs -f django_app
+ docker compose down 
+ pip freeze > requirements.txt
+
+
+
+
+----------------------------run Manually ---------------------------------------------------
+
+✅ Step 1: Extract Kafka & Navigate to Directory
+
+cd ~
+tar -xzf kafka_2.13-3.7.0.tgz
+cd kafka_2.13-3.7.0
+
+
+
+
+✅ Step 2: Start Zookeeper (Terminal 1)
+bin/zookeeper-server-start.sh config/zookeeper.properties
+
+
+✅ Step 3: Start Kafka Broker (Terminal 2)
+Open a new terminal and run:
+
+cd ~/kafka_2.13-3.7.0
+bin/kafka-server-start.sh config/server.properties
+
+
+
+✅ Step 4: Create Kafka Topics (Terminal 3)
+Open another terminal and run the following commands to create the required topics:
+
+cd ~/kafka_2.13-3.7.0
+
+
+bin/kafka-topics.sh --create \
+  --topic employee-events \
+  --bootstrap-server localhost:9092 \
+  --partitions 1 \
+  --replication-factor 1
+
+
+
+bin/kafka-topics.sh --create \
+  --topic notifications \
+  --bootstrap-server localhost:9092 \
+  --partitions 1 \
+  --replication-factor 1
+
+
+
+For Celery:
+
+docker compose logs -f celery_worker
+
